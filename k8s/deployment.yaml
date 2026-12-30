@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kokoro-tts
+  namespace: speech-models
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: kokoro-tts
+  template:
+    metadata:
+      labels:
+        app: kokoro-tts
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      imagePullSecrets:
+        - name: ghcr-secret
+      containers:
+        - name: kokoro-tts
+          image: ghcr.io/dealwallet1/kokoro-tts:v0.11.1@sha256:b62ee0c397e81d7ababc2443e32ad041c9a1e144b08400ffcbbcc9fb7d7c65ee
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8880
+          env:
+            - name: DEVICE
+              value: "cpu"
+            - name: USE_GPU
+              value: "false"
+            - name: API_LOG_LEVEL
+              value: "INFO"
+            - name: OMP_NUM_THREADS
+              value: "4"
+            - name: MKL_NUM_THREADS
+              value: "4"
+          resources:
+            requests:
+              cpu: "2"
+              memory: "2Gi"
+            limits:
+              cpu: "4"
+              memory: "4Gi"
+          startupProbe:
+            httpGet:
+              path: /v1/models
+              port: 8880
+            periodSeconds: 5
+            failureThreshold: 60
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /v1/models
+              port: 8880
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /v1/models
+              port: 8880
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
